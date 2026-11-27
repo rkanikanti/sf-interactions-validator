@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SF Interactions — Schema & Sitemap Validator</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f0f2f5;color:#1a1a2e;min-height:100vh}
+
+    /* Header */
+    .header{background:linear-gradient(135deg,#0070d2,#005fb2);color:#fff;padding:18px 32px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 8px rgba(0,0,0,0.15)}
+    .header-left{display:flex;align-items:center;gap:14px}
+    .header-icon{font-size:28px}
+    .header h1{font-size:20px;font-weight:700;letter-spacing:-0.3px}
+    .header .subtitle{font-size:12px;opacity:0.75;margin-top:2px}
+    .header-badge{background:rgba(255,255,255,0.2);font-size:11px;padding:4px 10px;border-radius:20px;font-weight:500}
+
+    /* Upload */
+    .upload-section{padding:24px 32px 0}
+    .upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .drop-zone{border:2px dashed #c8d3e0;border-radius:10px;padding:28px 20px;text-align:center;background:#fff;cursor:pointer;transition:all .2s;position:relative}
+    .drop-zone:hover,.drop-zone.drag-over{border-color:#0070d2;background:#f0f7ff}
+    .drop-zone.loaded{border-color:#2e844a;border-style:solid;background:#f0fff4}
+    .drop-zone input[type=file]{display:none}
+    .dz-icon{font-size:36px;margin-bottom:10px}
+    .dz-label{font-size:14px;font-weight:600;color:#333;margin-bottom:4px}
+    .dz-sub{font-size:12px;color:#888}
+    .dz-filename{margin-top:10px;font-size:13px;color:#2e844a;font-weight:600}
+    .dz-clear{position:absolute;top:10px;right:12px;background:none;border:none;color:#aaa;cursor:pointer;font-size:16px;display:none}
+    .drop-zone.loaded .dz-clear{display:block}
+
+    /* Actions */
+    .actions{padding:16px 32px;display:flex;gap:12px;align-items:center}
+    .btn{padding:10px 24px;border-radius:6px;font-size:14px;font-weight:600;cursor:pointer;border:none;transition:all .15s}
+    .btn-primary{background:#0070d2;color:#fff}
+    .btn-primary:hover:not(:disabled){background:#005fb2;transform:translateY(-1px)}
+    .btn-primary:disabled{background:#b0c4d8;cursor:not-allowed}
+    .btn-secondary{background:#fff;color:#444;border:1px solid #ddd}
+    .btn-secondary:hover{background:#f5f5f5}
+
+    /* Results */
+    .results{padding:0 32px 40px}
+
+    /* Summary */
+    .summary{background:#fff;border-radius:10px;padding:20px 28px;margin-bottom:20px;display:flex;gap:0;align-items:stretch;box-shadow:0 1px 4px rgba(0,0,0,0.08)}
+    .stat{flex:1;text-align:center;padding:0 20px}
+    .stat:not(:last-child){border-right:1px solid #eee}
+    .stat-value{font-size:32px;font-weight:800;line-height:1}
+    .stat-label{font-size:11px;color:#777;margin-top:6px;text-transform:uppercase;letter-spacing:0.5px}
+    .stat.c-blue .stat-value{color:#0070d2}
+    .stat.c-green .stat-value{color:#2e844a}
+    .stat.c-red .stat-value{color:#c23934}
+    .stat.c-orange .stat-value{color:#dd7a01}
+    .stat.c-gray .stat-value{color:#706e6b}
+
+    /* Card */
+    .card{background:#fff;border-radius:10px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,0.08);overflow:hidden}
+    .card-header{padding:14px 20px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;border-bottom:1px solid #f0f0f0}
+    .card-header:hover{background:#fafafa}
+    .card-title{font-size:15px;font-weight:700;display:flex;align-items:center;gap:8px}
+    .card-body{padding:20px}
+    .card-body.collapsed{display:none}
+    .chevron{font-size:11px;color:#aaa;transition:transform .2s;margin-left:6px}
+    .chevron.open{transform:rotate(180deg)}
+
+    /* Page type cards */
+    .page-card{border:1px solid #e4e6eb;border-radius:8px;margin-bottom:12px;overflow:hidden}
+    .page-card-header{padding:12px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;background:#fafafa}
+    .page-card-header:hover{background:#f0f2f5}
+    .page-card-body{padding:20px 20px 16px;display:none}
+    .page-card-body.open{display:block}
+    .page-card-body > .schema-section-header:first-child{margin-top:0}
+    .page-name{font-size:14px;font-weight:700}
+
+    /* Badges */
+    .badge{display:inline-block;padding:2px 9px;border-radius:12px;font-size:11px;font-weight:600;margin-left:5px}
+    .badge-blue{background:#e8f0fe;color:#0070d2}
+    .badge-green{background:#d4edda;color:#155724}
+    .badge-red{background:#f8d7da;color:#721c24}
+    .badge-orange{background:#fff3cd;color:#856404}
+    .badge-gray{background:#e2e3e5;color:#383d41}
+    .status-pass{color:#2e844a;font-weight:600}
+    .status-fail{color:#c23934;font-weight:600}
+    .status-sdk{color:#5e6366;font-style:italic}
+    .status-global{color:#0070d2;font-weight:600}
+    .status-optional{color:#999}
+    .status-unknown{color:#dd7a01;font-weight:600}
+
+    /* Field table */
+    .field-table{width:100%;border-collapse:collapse;font-size:13px;margin-top:10px;table-layout:fixed}
+    .field-table col.col-devname  {width:18%}
+    .field-table col.col-label    {width:13%}
+    .field-table col.col-type     {width:8%}
+    .field-table col.col-required {width:10%}
+    .field-table col.col-status   {width:14%}
+    .field-table col.col-note     {width:37%}
+    .field-table th{text-align:left;padding:9px 12px;background:#f0f2f5;color:#555;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.5px;white-space:nowrap;border-bottom:2px solid #e4e6eb}
+    .field-table td{padding:9px 12px;border-bottom:1px solid #f0f0f0;vertical-align:middle;overflow:hidden;word-break:break-word}
+    .field-table tr:last-child td{border-bottom:none}
+    .field-table tr:hover td{background:#f9fafb}
+    .field-table .sep-row td{background:#f4f5f7;padding:5px 12px;font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.8px;color:#bbb;border-top:2px solid #e4e6eb;border-bottom:2px solid #e4e6eb}
+    code{background:#eef0f4;padding:2px 6px;border-radius:3px;font-size:11.5px;font-family:'SF Mono',Consolas,monospace}
+
+    /* Schema event section header inside page card */
+    .schema-section-header{margin:16px 0 4px;padding:8px 12px;background:#f4f5f7;border-left:3px solid #0070d2;border-radius:0 4px 4px 0;font-size:13px;font-weight:700;color:#333}
+    .schema-section-header span{font-weight:400;color:#999;font-size:12px;margin-left:6px}
+
+    /* Schema overview chips */
+    .chip{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:12px;font-size:12px;font-weight:500;margin:2px}
+    .chip-required{background:#ffeaea;color:#c23934;border:1px solid #f5c6c6}
+    .chip-sdk{background:#f0f0f0;color:#888;border:1px solid #ddd}
+    .chip-optional{background:#f5f5f5;color:#666;border:1px solid #e0e0e0}
+    .chip-found{background:#e6f4ea;color:#1e7e34;border:1px solid #b7dfbc}
+
+    .sub-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#999;margin:12px 0 6px}
+
+    .schema-event-row{border:1px solid #e4e6eb;border-radius:6px;margin-bottom:8px;overflow:hidden}
+    .schema-event-header{padding:10px 14px;background:#fafafa;display:flex;justify-content:space-between;align-items:center;cursor:pointer;font-size:13px}
+    .schema-event-header:hover{background:#f0f2f5}
+    .schema-event-body{padding:12px 14px;display:none}
+
+    .warning-box{background:#fff8e6;border:1px solid #f0d080;border-radius:6px;padding:10px 14px;font-size:13px;color:#7a5c00;margin-bottom:8px}
+    .error-box{background:#fff0ef;border:1px solid #f5c0be;border-radius:6px;padding:10px 14px;font-size:13px;color:#7a1e1e;margin-bottom:8px}
+    .info-box{background:#e8f0fe;border:1px solid #c0d0f8;border-radius:6px;padding:10px 14px;font-size:13px;color:#1a3a8a;margin-bottom:8px}
+
+    .legend{display:flex;flex-wrap:wrap;gap:16px;padding:14px 20px;background:#fafafa;border-top:1px solid #eee;font-size:12px;color:#555}
+    .legend-item{display:flex;align-items:center;gap:6px}
+
+    .empty{text-align:center;padding:48px;color:#aaa}
+    .empty-icon{font-size:52px;margin-bottom:14px}
+  </style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="header-left">
+    <div class="header-icon">⚡</div>
+    <div>
+      <h1>SF Interactions Validator</h1>
+      <div class="subtitle">Schema JSON vs Sitemap JS — Required Field Coverage Checker</div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <a href="https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-translating-sdk-events-to-web-connector-schemas.html" target="_blank" style="color:rgba(255,255,255,0.85);font-size:11px;text-decoration:none;background:rgba(255,255,255,0.15);padding:5px 12px;border-radius:20px;font-weight:500">📄 SDK Field Mapping Docs ↗</a>
+    <a href="https://cdn.c360a.salesforce.com/cdp/schemas/260/web-connector-schema.json" target="_blank" download style="color:rgba(255,255,255,0.85);font-size:11px;text-decoration:none;background:rgba(255,255,255,0.15);padding:5px 12px;border-radius:20px;font-weight:500">📋 Sample Schema ↗</a>
+    <a href="https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-sample-ecommerce-sitemap.html" target="_blank" style="color:rgba(255,255,255,0.85);font-size:11px;text-decoration:none;background:rgba(255,255,255,0.15);padding:5px 12px;border-radius:20px;font-weight:500">🗺️ Sample Sitemap ↗</a>
+  </div>
+</div>
+
+<!-- Upload -->
+<div class="upload-section">
+  <div class="upload-grid">
+    <div class="drop-zone" id="schemaZone" onclick="document.getElementById('schemaInput').click()">
+      <input type="file" id="schemaInput" accept=".json">
+      <button class="dz-clear" onclick="clearFile(event,'schema')">✕</button>
+      <div class="dz-icon">📋</div>
+      <div class="dz-label">Schema JSON</div>
+      <div class="dz-sub">Drop any schema.json here or click to browse</div>
+      <div class="dz-filename" id="schemaFilename"></div>
+    </div>
+    <div class="drop-zone" id="sitemapZone" onclick="document.getElementById('sitemapInput').click()">
+      <input type="file" id="sitemapInput" accept=".js,.ts">
+      <button class="dz-clear" onclick="clearFile(event,'sitemap')">✕</button>
+      <div class="dz-icon">🗺️</div>
+      <div class="dz-label">Sitemap JS</div>
+      <div class="dz-sub">Drop any sitemap.js here or click to browse</div>
+      <div class="dz-filename" id="sitemapFilename"></div>
+    </div>
+  </div>
+</div>
+
+<div class="actions">
+  <button class="btn btn-primary" id="validateBtn" onclick="runValidation()" disabled>▶ Run Validation</button>
+  <button class="btn btn-secondary" onclick="resetAll()">↺ Reset</button>
+</div>
+
+<div class="results" id="results">
+  <div class="empty">
+    <div class="empty-icon">📂</div>
+    <div>Upload your <strong>schema.json</strong> and <strong>sitemap.js</strong> to begin</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+// CONFIGURATION
+// Source: https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-translating-sdk-events-to-web-connector-schemas.html
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── Universal SDK auto-fields (Source property = "-" in docs) ────────────
+// The Data 360 event beacon injects these into EVERY event payload automatically.
+const SDK_BASE_FIELDS = new Set([
+  'category',   // auto = "Engagement" or "Profile"
+  'dateTime',   // auto timestamp
+  'deviceId',   // auto from SDK device fingerprint
+  'eventId',    // auto primary key
+  'sessionId',  // auto session identifier
+]);
+
+// ── SDK Event Structure fields (auto-attached to all profile & engagement events) ──
+// source.* properties are captured automatically by the SDK from the browser context.
+// NOTE: interactionName is NOT here — it comes from interaction.name which the sitemap
+// must explicitly set for custom event types (userEngagement, identity, etc.).
+// For SDK interaction constants (CartInteractionName, etc.), it lives in SDK_EXTRA_FIELDS.
+const SDK_SOURCE_FIELDS = new Set([
+  'pageView',        // ← SDK assigns 1 or 0 based on page load vs user action
+  'sourceChannel',   // ← source.channel   (always "Web" for Web SDK)
+  'sourceLocale',    // ← source.locale    (e.g. en_NZ)
+  'sourcePageType',  // ← source.pageType  (sitemap pageType name)
+  'sourceUrl',       // ← source.url       (current page URL)
+  'sourceUrlReferrer',// ← source.urlReferrer (previous URL)
+]);
+
+// ── Per-event-type additional SDK-managed fields (well-known SDK types only) ──
+// interactionName is SDK-managed for SDK interaction constant types because the constant
+// itself resolves the name. For any custom schema, interactionName is NOT auto.
+const SDK_EXTRA_FIELDS = {
+  cart:      new Set(['eventType', 'interactionName']),
+  cartItem:  new Set(['eventType', 'interactionName', 'cartEventId']),
+  catalog:   new Set(['eventType', 'interactionName']),
+  order:     new Set(['eventType', 'interactionName']),
+  orderItem: new Set(['eventType', 'interactionName', 'orderEventId']),
+  consentLog: new Set(['eventType']),
+  // All other custom schemas: SDK_EXTRA_FIELDS resolved dynamically — nothing hardcoded here
+};
+
+// ── SDK interaction constant → schema event types fired ───────────────────
+const SDK_INTERACTION_MAP = {
+  ReplaceCart:       ['cart', 'cartItem'],
+  AddToCart:         ['cartItem'],
+  RemoveFromCart:    ['cartItem'],
+  UpdateCartItem:    ['cartItem'],
+  ViewCatalogObject: ['catalog'],
+  ViewCatalogObjects:['catalog'],
+  Purchase:          ['order', 'orderItem'],
+  UpdateOrder:       ['order'],
+};
+
+// ── Static responsibilities for well-known SDK interaction types ──────────
+// For any custom schema, responsibilities are inferred dynamically — see getResponsibilities().
+const STATIC_RESPONSIBILITIES = {
+  catalog: [
+    { schemaField:'id',   sitemapKey:'id',   note:'interaction.catalogObject.id → id' },
+    { schemaField:'type', sitemapKey:'type', note:'interaction.catalogObject.type → type' },
+  ],
+  cart: [],
+  cartItem: [
+    { schemaField:'catalogObjectId',   sitemapKey:'catalogObjectId',   note:'lineItem.catalogObjectId' },
+    { schemaField:'catalogObjectType', sitemapKey:'catalogObjectType', note:'lineItem.catalogObjectType' },
+  ],
+  order: [
+    { schemaField:'orderId', sitemapKey:'id', note:'interaction.order.id → orderId' },
+  ],
+  orderItem: [
+    { schemaField:'catalogObjectId',   sitemapKey:'catalogObjectId',   note:'order.lineItems[].catalogObjectId' },
+    { schemaField:'catalogObjectType', sitemapKey:'catalogObjectType', note:'order.lineItems[].catalogObjectType' },
+  ],
+  consentLog: [
+    { schemaField:'provider', sitemapKey:'provider', note:'consent.provider (inside SalesforceInteractions.init() consents)' },
+  ],
+};
+
+// ── Dynamic responsibility resolver — works for ANY schema ────────────────
+// For SDK-native types: uses the static config above.
+// For ANY custom/unknown schema: auto-infers from its required non-SDK-managed fields.
+function getResponsibilities(schemaType, schemaData) {
+  if (schemaType in STATIC_RESPONSIBILITIES) return STATIC_RESPONSIBILITIES[schemaType];
+
+  const data = schemaData[schemaType];
+  if (!data) return [];
+
+  return data.fields
+    .filter(f => f.isRequired && !f.isSdkManaged)
+    .map(f => {
+      // interactionName always comes from interaction.name in sitemap
+      if (f.developerName === 'interactionName') {
+        return { schemaField:'interactionName', sitemapKey:'name',
+                 note:'interaction.name → interactionName (set <code>name:</code> in sitemap)' };
+      }
+      // eventType comes from interaction.eventType or user.attributes.eventType
+      if (f.developerName === 'eventType') {
+        return { schemaField:'eventType', sitemapKey:'eventType',
+                 note:'interaction.eventType or user.attributes.eventType' };
+      }
+      // All other required fields: sitemap key matches developerName directly
+      return { schemaField: f.developerName, sitemapKey: f.developerName,
+               note: `interaction.${f.developerName}` };
+    });
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════════════════════════
+let schemaText = null, sitemapText = null;
+
+// ═══════════════════════════════════════════════════════════════════════════
+// FILE HANDLING
+// ═══════════════════════════════════════════════════════════════════════════
+document.getElementById('schemaInput').addEventListener('change', e => loadFile(e.target.files[0], 'schema'));
+document.getElementById('sitemapInput').addEventListener('change', e => loadFile(e.target.files[0], 'sitemap'));
+
+['schemaZone','sitemapZone'].forEach(id => {
+  const zone = document.getElementById(id);
+  const type = id === 'schemaZone' ? 'schema' : 'sitemap';
+  zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('drag-over'); });
+  zone.addEventListener('dragleave', () => zone.classList.remove('drag-over'));
+  zone.addEventListener('drop', e => {
+    e.preventDefault(); zone.classList.remove('drag-over');
+    if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0], type);
+  });
+});
+
+function loadFile(file, type) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    if (type === 'schema') {
+      schemaText = e.target.result;
+      document.getElementById('schemaFilename').textContent = '✓ ' + file.name;
+      document.getElementById('schemaZone').classList.add('loaded');
+    } else {
+      sitemapText = e.target.result;
+      document.getElementById('sitemapFilename').textContent = '✓ ' + file.name;
+      document.getElementById('sitemapZone').classList.add('loaded');
+    }
+    document.getElementById('validateBtn').disabled = !(schemaText && sitemapText);
+  };
+  reader.readAsText(file);
+}
+
+function clearFile(e, type) {
+  e.stopPropagation();
+  if (type === 'schema') {
+    schemaText = null;
+    document.getElementById('schemaInput').value = '';
+    document.getElementById('schemaFilename').textContent = '';
+    document.getElementById('schemaZone').classList.remove('loaded');
+  } else {
+    sitemapText = null;
+    document.getElementById('sitemapInput').value = '';
+    document.getElementById('sitemapFilename').textContent = '';
+    document.getElementById('sitemapZone').classList.remove('loaded');
+  }
+  document.getElementById('validateBtn').disabled = true;
+}
+
+function resetAll() {
+  clearFile({stopPropagation:()=>{}}, 'schema');
+  clearFile({stopPropagation:()=>{}}, 'sitemap');
+  document.getElementById('results').innerHTML = `
+    <div class="empty">
+      <div class="empty-icon">📂</div>
+      <div>Upload your <strong>schema.json</strong> and <strong>sitemap.js</strong> to begin</div>
+    </div>`;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SCHEMA PARSER
+// ═══════════════════════════════════════════════════════════════════════════
+function parseSchema(text) {
+  const data = JSON.parse(text);
+  const out = {};
+  for (const rec of data.records) {
+    const et = rec.developerName;
+    const extraSdk = SDK_EXTRA_FIELDS[et] || new Set();
+    out[et] = {
+      label: rec.masterLabel || et,
+      category: rec.category || '',
+      fields: (rec.externalDataTranFields || []).map(f => ({
+        developerName: f.developerName,
+        masterLabel:   f.masterLabel || f.developerName,
+        dataType:      f.dataType || 'Text',
+        isRequired:    f.isDataRequired === true,
+        isSdkManaged:  SDK_BASE_FIELDS.has(f.developerName) ||
+                       SDK_SOURCE_FIELDS.has(f.developerName) ||
+                       extraSdk.has(f.developerName),
+      }))
+    };
+  }
+  return out;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// SITEMAP PARSER
+// ═══════════════════════════════════════════════════════════════════════════
+function stripComments(text) {
+  return text
+    .replace(/\/\/[^\n]*/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, '');
+}
+
+function extractBracedBlock(text, startIdx) {
+  let depth = 0, i = startIdx, inStr = false, strCh = '';
+  while (i < text.length) {
+    const ch = text[i];
+    if (inStr) {
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === strCh) inStr = false;
+    } else {
+      if (ch === '"' || ch === "'" || ch === '`') { inStr = true; strCh = ch; }
+      else if (ch === '{') depth++;
+      else if (ch === '}') { depth--; if (depth === 0) return text.slice(startIdx, i + 1); }
+    }
+    i++;
+  }
+  return null;
+}
+
+// detectSchemas — generic: matches any eventType string against the parsed schema's developerNames.
+// No hardcoded event type list — works for any custom schema automatically.
+function detectSchemas(blockText, schemaData) {
+  const schemas = new Set();
+
+  // Explicit eventType: "xyz" → add if xyz is a developerName in the parsed schema
+  for (const m of blockText.matchAll(/\beventType\s*:\s*['"](\w+)['"]/g)) {
+    if (schemaData[m[1]]) schemas.add(m[1]);
+  }
+
+  // SDK interaction constants → fixed schema types (cart, catalog, order, etc.)
+  for (const m of blockText.matchAll(/CartInteractionName\.(\w+)/g)) {
+    (SDK_INTERACTION_MAP[m[1]] || []).forEach(s => { if (schemaData[s]) schemas.add(s); });
+  }
+  for (const m of blockText.matchAll(/CatalogObjectInteractionName\.(\w+)/g)) {
+    (SDK_INTERACTION_MAP[m[1]] || []).forEach(s => { if (schemaData[s]) schemas.add(s); });
+  }
+  for (const m of blockText.matchAll(/OrderInteractionName\.(\w+)/g)) {
+    (SDK_INTERACTION_MAP[m[1]] || []).forEach(s => { if (schemaData[s]) schemas.add(s); });
+  }
+
+  return [...schemas];
+}
+
+function fieldPresent(blockText, key) {
+  // For attribute* schema fields (e.g. attributeUtmMedium, attributeShoppingCartId),
+  // the sitemap may either:
+  //   a) define them as object keys:   utmMedium: value   (inside lineItem.attributes)
+  //   b) assign them as properties:    obj.attributeUtmMedium = value   (e.g. in onActionEvent)
+  // So we search for both "key:" and "key =" (but not "key ==" or "key ===").
+  // For attribute* fields we also try the raw name without the "attribute" prefix.
+  const searchKeys = [key];
+  if (/^attribute[A-Za-z]/.test(key)) {
+    searchKeys.push(key.replace(/^attribute/, '')); // attributeUtmMedium → UtmMedium (i flag handles case)
+  }
+  return searchKeys.some(k => {
+    const escaped = k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    // Match as object key  (foo:)  OR  property assignment  (foo = …)  but NOT equality check (foo == / foo ===)
+    return new RegExp(`\\b${escaped}\\s*(?::|=(?![=]))`, 'i').test(blockText);
+  });
+}
+
+// extractSquareBlock — brace-balancer for [...] arrays
+function extractSquareBlock(text, startIdx) {
+  let depth = 0, i = startIdx, inStr = false, strCh = '';
+  while (i < text.length) {
+    const ch = text[i];
+    if (inStr) {
+      if (ch === '\\') { i += 2; continue; }
+      if (ch === strCh) inStr = false;
+    } else {
+      if (ch === '"' || ch === "'" || ch === '`') { inStr = true; strCh = ch; }
+      else if (ch === '[') depth++;
+      else if (ch === ']') { depth--; if (depth === 0) return text.slice(startIdx, i + 1); }
+    }
+    i++;
+  }
+  return null;
+}
+
+// parseSitemap — supports two sitemap formats:
+//
+//   Format 1 (named consts):   const homePage = { name: '...', isMatch: ... }
+//   Format 2 (inline array):   pageTypes: [ { name: '...', isMatch: ... }, ... ]
+//
+// Fields set in global.onActionEvent apply to ALL page types, so we extract
+// the global block and append it to every page type's effective block.
+function parseSitemap(text) {
+  const clean = stripComments(text);
+  const pageTypes = [];
+  const seenNames = new Set();
+
+  // ── Extract global block so globally-set fields (e.g. onActionEvent) are ──
+  // ── included when checking each page type's fields                        ──
+  let globalBlock = '';
+  const globalRe = /\bglobal\s*:\s*\{/g;
+  let gm;
+  while ((gm = globalRe.exec(clean)) !== null) {
+    const gbIdx = clean.indexOf('{', gm.index);
+    const gb = extractBracedBlock(clean, gbIdx);
+    if (gb && gb.length > 10) { globalBlock = gb; break; }
+  }
+
+  function addPageType(varName, pageName, block) {
+    if (seenNames.has(pageName)) return;
+    seenNames.add(pageName);
+    pageTypes.push({ varName, pageName, block }); // global block checked separately in renderResults
+  }
+
+  // ── Format 1: const pageName = { name: '...', isMatch: ... } ─────────────
+  const constRe = /const\s+(\w+)\s*=\s*\{/g;
+  let m;
+  while ((m = constRe.exec(clean)) !== null) {
+    const varName = m[1];
+    const block = extractBracedBlock(clean, m.index + m[0].length - 1);
+    if (!block) continue;
+    if (!/\bisMatch\s*:/.test(block)) continue;
+    if (/\bpageTypes\s*:/.test(block)) continue;   // skip sitemapConfig wrapper objects
+    const nameM = block.match(/\bname\s*:\s*['"]([^'"]+)['"]/);
+    if (!nameM) continue;
+    addPageType(varName, nameM[1], block);
+  }
+
+  // ── Format 2: pageTypes: [ { name: '...', isMatch: ... }, ... ] ──────────
+  const ptArrayRe = /\bpageTypes\s*:\s*\[/g;
+  while ((m = ptArrayRe.exec(clean)) !== null) {
+    const arrStart = clean.indexOf('[', m.index);
+    const arrBlock = extractSquareBlock(clean, arrStart);
+    if (!arrBlock) continue;
+    let i = 1;
+    while (i < arrBlock.length) {
+      if (arrBlock[i] === '{') {
+        const obj = extractBracedBlock(arrBlock, i);
+        if (obj) {
+          if (/\bisMatch\s*:/.test(obj)) {
+            const nameM = obj.match(/\bname\s*:\s*['"]([^'"]+)['"]/);
+            if (nameM) addPageType(nameM[1], nameM[1], obj);
+          }
+          i += obj.length;
+          continue;
+        }
+      }
+      i++;
+    }
+  }
+
+  return { pageTypes, globalBlock };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// VALIDATION RUNNER
+// ═══════════════════════════════════════════════════════════════════════════
+function runValidation() {
+  let schemaData, sitemapResult;
+  try { schemaData = parseSchema(schemaText); }
+  catch(e) { alert('❌ Schema JSON parse error:\n' + e.message); return; }
+  try { sitemapResult = parseSitemap(sitemapText); }
+  catch(e) { alert('❌ Sitemap parse error:\n' + e.message); return; }
+  renderResults(schemaData, sitemapResult);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// RENDERER
+// ═══════════════════════════════════════════════════════════════════════════
+function renderResults(schema, sitemapResult) {
+  const el = document.getElementById('results');
+  const { pageTypes: sitemap, globalBlock } = sitemapResult;
+
+  // Pre-process: detect schemas and compute field checks per page type.
+  // fieldChecks values: 'page' (found in page block), 'global' (found in global block), false (missing)
+  const processed = sitemap.map(pt => {
+    const schemas = detectSchemas(pt.block, schema);
+    const fieldChecks = {};
+    for (const schemaType of schemas) {
+      fieldChecks[schemaType] = {};
+      for (const r of getResponsibilities(schemaType, schema)) {
+        const inPage   = fieldPresent(pt.block, r.sitemapKey);
+        const inGlobal = !inPage && globalBlock ? fieldPresent(globalBlock, r.sitemapKey) : false;
+        fieldChecks[schemaType][r.schemaField] = inPage ? 'page' : (inGlobal ? 'global' : false);
+      }
+    }
+    return { ...pt, schemas, fieldChecks };
+  });
+
+  // Compute stats — only count fields that are truly missing (not covered by page or global)
+  const schemaTypes = Object.keys(schema);
+  const covered = new Set(processed.flatMap(p => p.schemas));
+  const uncovered = schemaTypes.filter(s => !covered.has(s));
+  let totalMissing = 0, pagesWithIssues = 0;
+  for (const pt of processed) {
+    let hasIssue = false;
+    for (const fields of Object.values(pt.fieldChecks)) {
+      for (const v of Object.values(fields)) {
+        if (v === false) { totalMissing++; hasIssue = true; }
+      }
+    }
+    if (hasIssue) pagesWithIssues++;
+  }
+
+  let html = '';
+
+  // ── Summary ──────────────────────────────────────────────────────────────
+  html += `<div class="summary">
+    <div class="stat c-blue"><div class="stat-value">${schemaTypes.length}</div><div class="stat-label">Schema Events</div></div>
+    <div class="stat c-blue"><div class="stat-value">${processed.length}</div><div class="stat-label">Page Types</div></div>
+    <div class="stat ${covered.size === schemaTypes.length ? 'c-green' : 'c-orange'}">
+      <div class="stat-value">${covered.size}</div><div class="stat-label">Events Covered</div></div>
+    <div class="stat ${uncovered.length > 0 ? 'c-orange' : 'c-green'}">
+      <div class="stat-value">${uncovered.length}</div><div class="stat-label">Events Not in Sitemap</div></div>
+    <div class="stat ${totalMissing > 0 ? 'c-red' : 'c-green'}">
+      <div class="stat-value">${totalMissing}</div><div class="stat-label">Missing Required Fields</div></div>
+  </div>`;
+
+  // ── Global block summary ──────────────────────────────────────────────────
+  if (globalBlock) {
+    // Collect all field keys set in the global block (both key: and key= patterns)
+    const globalFieldMatches = [...globalBlock.matchAll(/\b([a-zA-Z_$][a-zA-Z0-9_$]*)\s*(?::|=(?![=]))/g)]
+      .map(m => m[1])
+      .filter(k => !['return','const','let','var','if','else','for','while','function','true','false','null','undefined','new'].includes(k));
+    const globalFieldSet = [...new Set(globalFieldMatches)];
+
+    html += `<div class="card">
+      <div class="card-header" onclick="toggle(this)">
+        <div class="card-title">🌐 Global Settings <span class="badge badge-blue">${globalFieldSet.length} keys detected</span></div>
+        <span class="chevron">▼</span>
+      </div>
+      <div class="card-body collapsed">
+        <div class="info-box" style="margin-bottom:12px">
+          Fields set in <code>global.onActionEvent</code> are applied to <strong>every page type</strong> automatically.
+          These are shown as <span class="status-global">✓ Global</span> in per-page validation below — no per-page action needed.
+        </div>
+        <div>${globalFieldSet.map(k => `<span class="chip chip-sdk" title="Set in global.onActionEvent">🌐 ${k}</span>`).join('')}</div>
+      </div>
+    </div>`;
+  }
+
+  // ── Uncovered schemas ─────────────────────────────────────────────────────
+  if (uncovered.length > 0) {
+    html += `<div class="card">
+      <div class="card-header" onclick="toggle(this)">
+        <div class="card-title">⚠️ Schema Events Not Found in Sitemap <span class="badge badge-orange">${uncovered.length}</span></div>
+        <span class="chevron open">▼</span>
+      </div>
+      <div class="card-body">
+        <p style="font-size:13px;color:#666;margin-bottom:10px;">
+          These event types are in your schema but no sitemap page type appears to fire them.
+          They may need sitemap coverage or may be populated server-side.
+        </p>
+        <div>
+          ${uncovered.map(s => `<span class="chip chip-required">⚠ ${schema[s]?.label || s} <small style="opacity:.7">(${s})</small></span>`).join('')}
+        </div>
+      </div>
+    </div>`;
+  }
+
+  // ── Schema Overview ───────────────────────────────────────────────────────
+  html += `<div class="card">
+    <div class="card-header" onclick="toggle(this)">
+      <div class="card-title">📋 Schema Overview — All Event Types & Fields</div>
+      <span class="chevron">▼</span>
+    </div>
+    <div class="card-body collapsed">`;
+
+  for (const [et, data] of Object.entries(schema)) {
+    const requiredSitemap = data.fields.filter(f => f.isRequired && !f.isSdkManaged);
+    const requiredSdk     = data.fields.filter(f => f.isRequired && f.isSdkManaged);
+    const optional        = data.fields.filter(f => !f.isRequired);
+    const isCovered       = covered.has(et);
+
+    html += `<div class="schema-event-row">
+      <div class="schema-event-header" onclick="toggleInner(this)">
+        <span>
+          <strong>${data.label}</strong>
+          <span style="color:#999;font-weight:400;font-size:12px;"> · ${et}</span>
+          <span class="badge ${isCovered ? 'badge-green' : 'badge-gray'}">${isCovered ? '✓ Covered' : '— Not in sitemap'}</span>
+        </span>
+        <span style="font-size:12px;color:#aaa">
+          ${requiredSitemap.length} sitemap-required · ${data.fields.length} total
+          <span class="chevron">▼</span>
+        </span>
+      </div>
+      <div class="schema-event-body">
+        ${requiredSitemap.length > 0 ? `
+          <div class="sub-label">★ Required — Sitemap must provide</div>
+          <div>${requiredSitemap.map(f=>`<span class="chip chip-required" title="Sitemap must explicitly set this field">★ ${f.developerName}</span>`).join('')}</div>` : ''}
+        ${requiredSdk.length > 0 ? `
+          <div class="sub-label" style="margin-top:10px">⚙ Required — SDK auto-fills (per official docs)</div>
+          <div>${requiredSdk.map(f=>`<span class="chip chip-sdk" title="Auto-populated by Salesforce Interactions SDK — no sitemap action needed">⚙ ${f.developerName}</span>`).join('')}</div>` : ''}
+        ${optional.length > 0 ? `
+          <div class="sub-label" style="margin-top:10px">Optional</div>
+          <div>${optional.map(f=>`<span class="chip ${SDK_SOURCE_FIELDS.has(f.developerName) ? 'chip-sdk' : 'chip-optional'}" title="${SDK_SOURCE_FIELDS.has(f.developerName) ? 'SDK auto-captures from source.* properties' : 'Optional — set in sitemap if needed'}">${SDK_SOURCE_FIELDS.has(f.developerName) ? '⚙' : ''} ${f.developerName}</span>`).join('')}</div>` : ''}
+      </div>
+    </div>`;
+  }
+
+  html += `</div></div>`;
+
+  // ── Per-page-type Validation ──────────────────────────────────────────────
+  html += `<div class="card">
+    <div class="card-header" onclick="toggle(this)">
+      <div class="card-title">🗺️ Sitemap Validation — Page Type Coverage</div>
+      <span class="chevron open">▼</span>
+    </div>
+    <div class="card-body">`;
+
+  if (processed.length === 0) {
+    html += `<div class="warning-box">No page types detected. Make sure your sitemap uses <code>const pageName = { name: '...', isMatch: () => ... }</code> syntax.</div>`;
+  }
+
+  for (const pt of processed) {
+    const missing = Object.values(pt.fieldChecks).flatMap(f => Object.values(f)).filter(v => !v).length;
+    const statusLabel = pt.schemas.length === 0 ? '? Unknown' : (missing > 0 ? `✗ ${missing} Missing` : '✓ OK');
+    const statusClass = pt.schemas.length === 0 ? 'status-unknown' : (missing > 0 ? 'status-fail' : 'status-pass');
+
+    html += `<div class="page-card">
+      <div class="page-card-header" onclick="toggleCard(this)">
+        <div>
+          <span class="page-name">${pt.pageName}</span>
+          ${pt.schemas.map(s=>`<span class="badge badge-blue">${s}</span>`).join('')}
+          ${pt.schemas.length===0 ? '<span class="badge badge-orange">Schema undetected</span>' : ''}
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="${statusClass}">${statusLabel}</span>
+          <span class="chevron open">▼</span>
+        </div>
+      </div>
+      <div class="page-card-body open">`;
+
+    if (pt.schemas.length === 0) {
+      html += `<div class="warning-box">
+        Could not determine which schema event this page fires.<br>
+        Make sure the interaction uses <code>eventType: "eventName"</code> or one of:
+        <code>CartInteractionName</code>, <code>CatalogObjectInteractionName</code>, <code>OrderInteractionName</code>.
+      </div>`;
+    }
+
+    for (const schemaType of pt.schemas) {
+      const data = schema[schemaType];
+      if (!data) {
+        html += `<div class="error-box">Schema event type <strong>${schemaType}</strong> not found in schema JSON. Check your schema file.</div>`;
+        continue;
+      }
+
+      const requiredFields = data.fields.filter(f => f.isRequired);
+      const optionalFields = data.fields.filter(f => !f.isRequired);
+      const responsibilities = getResponsibilities(schemaType, schema);
+      const checks = pt.fieldChecks[schemaType] || {};
+
+      html += `<div class="schema-section-header">→ ${data.label}<span>(${schemaType})</span></div>`;
+
+      const allFields = data.fields.length === 0;
+      if (allFields) {
+        html += `<p style="font-size:13px;color:#999;padding:8px 0">No fields defined in schema for this event type.</p>`;
+      } else {
+        html += `<table class="field-table">
+          <colgroup>
+            <col class="col-devname"><col class="col-label"><col class="col-type">
+            <col class="col-required"><col class="col-status"><col class="col-note">
+          </colgroup>
+          <thead><tr>
+            <th>Developer Name</th><th>Label</th><th>Type</th><th>Required</th><th>Status</th><th>How to Set / Note</th>
+          </tr></thead><tbody>`;
+
+        // ── Required fields ──
+        for (const f of requiredFields) {
+          let status, statusClass, note;
+
+          if (f.isSdkManaged) {
+            status = '⚙ SDK auto-fills'; statusClass = 'status-sdk';
+            note = 'Automatically populated by SDK — no sitemap action needed';
+          } else {
+            const resp = responsibilities.find(r => r.schemaField === f.developerName);
+            if (resp) {
+              const v = checks[f.developerName];
+              if (v === 'page')   { status = '✓ Found in sitemap'; statusClass = 'status-pass'; note = resp.note; }
+              else if (v === 'global') { status = '✓ Global'; statusClass = 'status-global'; note = `Set globally via <code>onActionEvent</code> — applies to all pages`; }
+              else                { status = '✗ Missing';  statusClass = 'status-fail';   note = `Expected at: <code>${resp.note}</code>`; }
+            } else {
+              const inPage   = fieldPresent(pt.block, f.developerName);
+              const inGlobal = !inPage && globalBlock ? fieldPresent(globalBlock, f.developerName) : false;
+              if (inPage)        { status = '✓ Found in sitemap'; statusClass = 'status-pass'; note = 'Detected in page block'; }
+              else if (inGlobal) { status = '✓ Global';   statusClass = 'status-global'; note = 'Set globally via <code>onActionEvent</code> — applies to all pages'; }
+              else               { status = '⚙ SDK managed'; statusClass = 'status-sdk'; note = 'Assumed SDK-populated for this interaction type'; }
+            }
+          }
+
+          html += `<tr>
+            <td><code>${f.developerName}</code></td>
+            <td style="color:#444;font-size:12px">${f.masterLabel}</td>
+            <td><span style="color:#999;font-size:11px">${f.dataType}</span></td>
+            <td><span style="color:#c23934;font-weight:700;font-size:11px">★ Required</span></td>
+            <td><span class="${statusClass}">${status}</span></td>
+            <td style="color:#666;font-size:12px;line-height:1.5">${note}</td>
+          </tr>`;
+        }
+
+        // ── Separator row ──
+        if (requiredFields.length > 0 && optionalFields.length > 0) {
+          html += `<tr class="sep-row"><td colspan="6">Optional Fields</td></tr>`;
+        }
+
+        // ── Optional fields ──
+        for (const f of optionalFields) {
+          let status, statusClass, note;
+
+          if (f.isSdkManaged) {
+            status = '⚙ SDK auto-fills'; statusClass = 'status-sdk';
+            note = SDK_SOURCE_FIELDS.has(f.developerName)
+              ? `SDK captures from <code>source.${f.developerName.replace('source','').replace(/^[A-Z]/,c=>c.toLowerCase())}</code> automatically`
+              : 'Automatically populated by SDK — no sitemap action needed';
+          } else {
+            const inPage   = fieldPresent(pt.block, f.developerName);
+            const inGlobal = !inPage && globalBlock ? fieldPresent(globalBlock, f.developerName) : false;
+            const isAttrField = /^attribute[A-Za-z]/.test(f.developerName);
+            const attrKey = isAttrField ? f.developerName.replace(/^attribute/, '') : null;
+            if (inPage) {
+              status = '✓ Found in sitemap'; statusClass = 'status-pass';
+              note = isAttrField
+                ? `Detected — set as <code>${attrKey}:</code> in attributes block or <code>.${f.developerName} =</code> assignment`
+                : 'Optional field detected in page block';
+            } else if (inGlobal) {
+              status = '✓ Global'; statusClass = 'status-global';
+              note = 'Set globally via <code>onActionEvent</code> — applies to all pages';
+            } else {
+              status = '— Not set'; statusClass = 'status-optional';
+              note = isAttrField
+                ? `Optional — set as <code>${attrKey}:</code> inside <code>lineItem.attributes: {}</code> or via <code>obj.${f.developerName} = value</code>`
+                : 'Optional — add to sitemap if you want to capture this';
+            }
+          }
+
+          html += `<tr style="background:#fbfbfc">
+            <td><code style="color:#777">${f.developerName}</code></td>
+            <td style="color:#777;font-size:12px">${f.masterLabel}</td>
+            <td><span style="color:#bbb;font-size:11px">${f.dataType}</span></td>
+            <td><span style="color:#bbb;font-size:11px;font-style:italic">Optional</span></td>
+            <td><span class="${statusClass}">${status}</span></td>
+            <td style="color:#888;font-size:12px;line-height:1.5">${note}</td>
+          </tr>`;
+        }
+
+        html += `</tbody></table>`;
+      }
+    }
+
+    html += `</div></div>`;
+  }
+
+  html += `</div></div>`;
+
+  // ── Legend ────────────────────────────────────────────────────────────────
+  html += `<div class="card">
+    <div class="legend">
+      <div class="legend-item"><span class="status-pass">✓ Found in sitemap</span> — Field detected in this page type's block</div>
+      <div class="legend-item"><span class="status-global">✓ Global</span> — Set in <code>global.onActionEvent</code> — applies to all pages</div>
+      <div class="legend-item"><span class="status-fail">✗ Missing</span> — Required field not found — action needed</div>
+      <div class="legend-item"><span class="status-sdk">⚙ SDK auto-fills</span> — Auto-populated per <a href="https://developer.salesforce.com/docs/data/salesforce-interactions-sdk/guide/c360a-api-translating-sdk-events-to-web-connector-schemas.html" target="_blank" style="color:#706e6b">official Salesforce docs</a></div>
+      <div class="legend-item"><span class="status-optional">— Not set</span> — Optional field not in sitemap (that's OK)</div>
+      <div class="legend-item"><span style="color:#c23934;font-size:11px;font-weight:700">★ Required</span> — Must be set by sitemap or global</div>
+      <div class="legend-item"><span style="color:#aaa;font-size:11px">Optional</span> — Nice to have, not mandatory</div>
+    </div>
+  </div>`;
+
+  el.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════════════════════════════════
+function toggle(header) {
+  const body = header.nextElementSibling;
+  const ch = header.querySelector('.chevron');
+  body.classList.toggle('collapsed');
+  ch?.classList.toggle('open');
+}
+
+function toggleInner(header) {
+  const body = header.nextElementSibling;
+  const ch = header.querySelector('.chevron');
+  body.style.display = body.style.display === 'block' ? 'none' : 'block';
+  ch?.classList.toggle('open');
+}
+
+function toggleCard(header) {
+  const body = header.nextElementSibling;
+  const ch = header.querySelector('.chevron');
+  body.classList.toggle('open');
+  ch?.classList.toggle('open');
+}
+</script>
+</body>
+</html>
